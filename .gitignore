@@ -1,6 +1,6 @@
 __pycache__/
 .venv/
 logs/
-scripts/logs/
-scripts/wandb/
+Locomotion/scripts/logs/
+Locomotion/scripts/wandb/
 MUJOCO_LOG.TXT
