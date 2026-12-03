@@ -1,0 +1,85 @@
+{
+  "jobs": {
+    "jump_gallop-refine": {
+      "status": "done",
+      "started": "2026-12-02T16:58:58",
+      "finished": "2026-12-02T23:09:58",
+      "result": {
+        "stage": "jump_gallop-refine",
+        "log_dir": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine",
+        "final_checkpoint": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4999.pt",
+        "checkpoints": {
+          "0": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_0.pt",
+          "100": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_100.pt",
+          "200": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_200.pt",
+          "300": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_300.pt",
+          "400": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_400.pt",
+          "500": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_500.pt",
+          "600": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_600.pt",
+          "700": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_700.pt",
+          "800": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_800.pt",
+          "900": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_900.pt",
+          "1000": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_1000.pt",
+          "1100": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_1100.pt",
+          "1200": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_1200.pt",
+          "1300": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_1300.pt",
+          "1400": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_1400.pt",
+          "1500": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_1500.pt",
+          "1600": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_1600.pt",
+          "1700": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_1700.pt",
+          "1800": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_1800.pt",
+          "1900": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_1900.pt",
+          "2000": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_2000.pt",
+          "2100": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_2100.pt",
+          "2200": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_2200.pt",
+          "2300": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_2300.pt",
+          "2400": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_2400.pt",
+          "2500": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_2500.pt",
+          "2600": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_2600.pt",
+          "2700": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_2700.pt",
+          "2800": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_2800.pt",
+          "2900": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_2900.pt",
+          "3000": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_3000.pt",
+          "3100": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_3100.pt",
+          "3200": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_3200.pt",
+          "3300": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_3300.pt",
+          "3400": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_3400.pt",
+          "3500": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_3500.pt",
+          "3600": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_3600.pt",
+          "3700": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_3700.pt",
+          "3800": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_3800.pt",
+          "3900": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_3900.pt",
+          "4000": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4000.pt",
+          "4100": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4100.pt",
+          "4200": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4200.pt",
+          "4300": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4300.pt",
+          "4400": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4400.pt",
+          "4500": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4500.pt",
+          "4600": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4600.pt",
+          "4700": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4700.pt",
+          "4800": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4800.pt",
+          "4900": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4900.pt",
+          "4999": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4999.pt"
+        },
+        "iterations": 5000,
+        "v_current": 10.75,
+        "frontier_bin": 0,
+        "num_bins": 1
+      }
+    }
+  },
+  "run": "jump_v9",
+  "task": "Centaur_straight_flat_SGS",
+  "plan": [
+    " 0. TRAIN  jump_gallop-refine   5000 it  expand <- /home/cuck/Documents/Projects/Centaur/Locomotion/policies/centaur/gallop.pt warmup=10 std>=0.3",
+    "deployed: jump_gallop=jump_gallop-refine"
+  ],
+  "gait_warnings": [],
+  "forwarded_args": [
+    "--env.scene.num-envs",
+    "4096"
+  ],
+  "deployed_policies": {
+    "jump_gallop": "/home/cuck/Documents/Projects/Centaur/Locomotion/logs/rsl_rl/multigait_ub/jump_v9/jump_gallop-refine/2026-12-02_16-59-04_jump_gallop-refine/model_4999.pt"
+  }
+}

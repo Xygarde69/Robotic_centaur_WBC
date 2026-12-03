@@ -1,3 +1,8 @@
+# Python 3.12. Versions match the working .venv (jump_v9, 2026-12).
+# Setup:  uv venv --python 3.12 && uv pip install -r Locomotion/requirements.txt
+# torch: the default PyPI wheel is CUDA-enabled on Linux; on other platforms/CUDA
+# versions install torch from https://pytorch.org first, then this file.
+
 # Core framework. Pinned: the code targets mjlab 1.2.0 (1.6.0 dropped mjlab.utils.os.update_assets).
 mjlab==1.2.0
 mujoco-warp==3.5.0
@@ -6,14 +11,14 @@ rsl-rl-lib==5.0.1
 
 # Simulation
 mujoco==3.5.0
-numpy
+numpy==2.5.4
 
 # Learning
-torch
-torchrunx
+torch==2.15.0
+torchrunx==0.4.0
 
-# Logging / CLI / visualization
-wandb
-tyro
-viser
-prettytable
+# Logging / CLI / visualization (tensorboard comes in via mjlab)
+wandb==0.31.0
+tyro==1.0.17
+viser==1.1.1
+prettytable==3.18.0
