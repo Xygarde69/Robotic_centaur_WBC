@@ -16,7 +16,7 @@ cycle fraction at which that foot lands, which is how gait diagrams are usually 
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from centaur_rl.assets.robots.centaur.centaur_constants import LEG_NAMES
 
@@ -200,6 +200,9 @@ class GaitSpec:
   turn_radius_bins: int = 9
   turn_max_lat_accel: float = 0.4 * 9.81  # m/s^2
   turns: bool = True  # refine trains turns (False: the stand, which never moves)
+  # Obstacle course (centaur jump_gallop): walls ahead, a forward height scan in the actor
+  # and a wall-height SGS axis (mdp/obstacles.py, env_cfg._obstacles).
+  obstacles: bool = False
 
   @property
   def turn_radii(self) -> tuple[float, ...]:
@@ -433,6 +436,29 @@ STAND = GaitSpec(
 # Centaur chain: the stand, then the four legs-only gait specs (same clocks, speeds, turns)
 # with the centaur reward layer (rewards/<gait>_ub.py).
 CENTAUR_GAITS: tuple[GaitSpec, ...] = (STAND, WALK, TROT, CANTER, GALLOP)
+
+# Jump gallop: the centaur gallop over walls (rectangular, 5 cm thick, >= 3 m long, height
+# an SGS axis 0.01 -> 0.7 m). Same clock, stride and one-hot slot (index 3) as the gallop;
+# the speed envelope moves up to 6-12 m/s. Its refine EXPANDS the gallop-refine policy:
+# actor and critic weights kept, input layer widened by the forward height scan (+1 spare
+# input) with zero weights, so at iteration 0 it gallops exactly like the gallop.
+# Straight line only (the walls are placed along the heading).
+JUMP_GALLOP = replace(
+  GALLOP,
+  name="jump_gallop",
+  speed_range=(6.0, 12.0),
+  speed_bins=6,
+  turns=True,  # the jump trains on turns too (JumpSGS turn axis)
+  obstacles=True,
+  refine_handoff_prob=0.0,
+  budget=StageBudget(
+    refine_iterations=5000, handoff_iterations=0, critic_warmup_iterations=10, fork_std_floor=0.3,
+  ),
+)
+
+# The centaur training chain: the flat-ground gaits, then the obstacle stage(s). Multiplay
+# drives CENTAUR_GAITS only (the obstacle policies need the wall scene and the scan).
+CENTAUR_CHAIN: tuple[GaitSpec, ...] = CENTAUR_GAITS + (JUMP_GALLOP,)
 
 # Training order. Each gait forks from the previous one's refined policy (except the
 # gallop, from scratch: StageBudget.fork_from_previous).

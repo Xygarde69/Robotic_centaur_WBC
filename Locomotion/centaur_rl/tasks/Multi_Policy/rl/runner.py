@@ -5,7 +5,15 @@ fork      (new gait)  actor weights + actor obs normalizer from the parent; crit
                       std raised to std_floor; actor normalizer count capped so it
                       re-adapts (and it keeps updating throughout, never frozen).
 continue  (same gait) actor, critic and optimizer from the parent.
+expand    (same gait, new inputs) actor AND critic from the parent, each input layer
+                      widened for observation terms appended at the end of the vector:
+                      the new columns of the first Linear layer are zero (the network
+                      computes exactly the parent's function at the start), the obs
+                      normalizer gets mean 0 / var 1 for them. Optimizer fresh; then as
+                      fork: critic warmup, std floor, normalizer counts capped (actor and
+                      critic) so the new inputs' statistics adapt.
 
+Console: the compact dashboard of rl/dashboard.py (CENTAUR_FULL_LOG=1 for rsl_rl's own).
 Also: loads handoff banks into the reset event, exports ONNX on every save and writes a
 result JSON at the end (the orchestrator chains stages through it).
 """
@@ -22,6 +30,8 @@ from mjlab.rl import RslRlVecEnvWrapper
 from mjlab.rl.exporter_utils import attach_metadata_to_onnx, get_base_metadata
 from mjlab.rl.runner import MjlabOnPolicyRunner
 
+from . import dashboard
+
 
 class MultiGaitRunner(MjlabOnPolicyRunner):
   env: RslRlVecEnvWrapper
@@ -34,6 +44,7 @@ class MultiGaitRunner(MjlabOnPolicyRunner):
     self._actor_frozen = False
     self._warmup = 0
     self._wrap_update()
+    dashboard.install(self.logger)  # compact console output (rl/dashboard.py)
 
   # ------------------------------------------------------------------ stage init
   def _apply_stage_init(self) -> None:
@@ -47,6 +58,14 @@ class MultiGaitRunner(MjlabOnPolicyRunner):
         self.alg.load(loaded, {"actor": True}, strict=True)
         self._raise_std(float(self.stage.get("std_floor", 0.0)))
         self._cap_normalizer(int(self.stage.get("normalizer_window", 0)))
+        self._warmup = int(self.stage.get("critic_warmup_iterations", 0))
+      elif mode == "expand":
+        self._expand_into(self.alg.actor, loaded["actor_state_dict"], "actor")
+        self._expand_into(self.alg.critic, loaded["critic_state_dict"], "critic")
+        self._raise_std(float(self.stage.get("std_floor", 0.0)))
+        window = int(self.stage.get("normalizer_window", 0))
+        self._cap_normalizer(window)
+        self._cap_normalizer(window, self.alg.critic)
         self._warmup = int(self.stage.get("critic_warmup_iterations", 0))
       elif mode == "continue":
         self.alg.load(loaded, {"actor": True, "critic": True, "optimizer": True}, strict=True)
@@ -73,13 +92,49 @@ class MultiGaitRunner(MjlabOnPolicyRunner):
         return
     print(f"[MultiGait] action std floor {floor}")
 
-  def _cap_normalizer(self, window: int) -> None:
-    norm = getattr(self.alg.actor, "obs_normalizer", None)
+  def _cap_normalizer(self, window: int, model=None) -> None:
+    model = self.alg.actor if model is None else model
+    norm = getattr(model, "obs_normalizer", None)
     if window <= 0 or norm is None or not hasattr(norm, "count"):
       return
     with torch.no_grad():
       norm.count.clamp_(max=window)
-    print(f"[MultiGait] actor obs normalizer count capped at {window}")
+    which = "actor" if model is self.alg.actor else "critic"
+    print(f"[MultiGait] {which} obs normalizer count capped at {window}")
+
+  @staticmethod
+  def _expand_into(model, parent: dict[str, torch.Tensor], which: str) -> None:
+    """Load `parent` into `model`, whose observation vector is the parent's plus new
+    terms at the end. Only the first Linear layer and the obs normalizer may be wider."""
+    own = model.state_dict()
+    if set(own) != set(parent):
+      raise ValueError(f"expand {which}: state dict keys differ: {sorted(set(own) ^ set(parent))}")
+    first = next(k for k in own if k.endswith(".weight") and own[k].dim() == 2)
+    out: dict[str, torch.Tensor] = {}
+    n_old = n_new = None
+    for k, mine in own.items():
+      old = parent[k].to(mine.device, mine.dtype)
+      if old.shape == mine.shape:
+        out[k] = old
+        continue
+      grow = mine.shape[-1] - old.shape[-1]
+      if grow <= 0 or old.shape[:-1] != mine.shape[:-1]:
+        raise ValueError(f"expand {which}: {k} {tuple(old.shape)} -> {tuple(mine.shape)} is not a widening")
+      if k == first:
+        fill = torch.zeros(*mine.shape[:-1], grow, device=mine.device, dtype=mine.dtype)
+      elif k.startswith("obs_normalizer.") and k.split(".")[-1] in ("_mean", "_var", "_std"):
+        value = 0.0 if k.endswith("_mean") else 1.0
+        fill = torch.full((*mine.shape[:-1], grow), value, device=mine.device, dtype=mine.dtype)
+      else:
+        raise ValueError(f"expand {which}: unexpected size change in {k}")
+      out[k] = torch.cat([old, fill], dim=-1)
+      if k == first:
+        n_old, n_new = old.shape[-1], mine.shape[-1]
+    model.load_state_dict(out, strict=True)
+    if n_old is None:
+      print(f"[MultiGait] expand {which}: same input size, loaded as is")
+    else:
+      print(f"[MultiGait] expand {which}: inputs {n_old} -> {n_new} (+{n_new - n_old} zero-weight columns)")
 
   # ------------------------------------------------------------------ critic warmup
   def _set_actor_trainable(self, trainable: bool) -> None:

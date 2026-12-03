@@ -1,0 +1,11 @@
+{
+  "run": "kgf_2",
+  "note": "Centaur (active upper body) policies loaded by scripts/Multiplay.py. The checkpoints the run's pipeline.json marks final (stand-push was skipped: stand = stand-refine model_100); the gallop is the newest checkpoint of an unfinished refine. Full checkpoints; Multiplay loads the actor only.",
+  "policies": {
+    "stand":  {"file": "stand.pt",  "task": "Multi-Gait-UB_straight_flat_SGS-Stand-Push",    "source": "stand-refine/2026-11-29_07-43-57_stand-refine/model_100.pt",   "control_hz": 50},
+    "walk":   {"file": "walk.pt",   "task": "Multi-Gait-UB_straight_flat_SGS-Walk-Refine",   "source": "walk-refine/2026-11-29_07-59-08_walk-refine/model_200.pt",     "control_hz": 50},
+    "trot":   {"file": "trot.pt",   "task": "Multi-Gait-UB_straight_flat_SGS-Trot-Refine",   "source": "trot-refine/2026-11-29_09-52-46_trot-refine/model_600.pt",     "control_hz": 50},
+    "canter": {"file": "canter.pt", "task": "Multi-Gait-UB_straight_flat_SGS-Canter-Refine", "source": "canter-refine/2026-11-29_10-23-24_canter-refine/model_700.pt", "control_hz": 50},
+    "gallop": {"file": "gallop.pt", "task": "Multi-Gait-UB_straight_flat_SGS-Gallop-Refine", "source": "gallop-refine/2026-11-29_11-05-33_gallop-refine/model_700.pt", "control_hz": 100}
+  }
+}

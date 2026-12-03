@@ -10,3 +10,4 @@ from .sgs import *  # noqa: F403
 from .terminations import *  # noqa: F403
 from .arm_command import *  # noqa: F403
 from .upper_body import *  # noqa: F403
+from .obstacles import *  # noqa: F403

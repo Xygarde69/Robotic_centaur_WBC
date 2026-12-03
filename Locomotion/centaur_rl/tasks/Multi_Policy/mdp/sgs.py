@@ -54,6 +54,8 @@ if TYPE_CHECKING:
 class SpeedSGS:
   """Curriculum term: records outcomes and samples the next episode's speed bin."""
 
+  axis = "radius"  # the refine difficulty axis (mdp/obstacles.JumpSGS: "height")
+
   def __init__(self, cfg: CurriculumTermCfg, env: ManagerBasedRlEnv):
     p = cfg.params
     self._env = env
@@ -179,6 +181,9 @@ class SpeedSGS:
     if self.timing_tol is not None:
       tim_err, strides = cmd.timing_outcome(env_ids)
       success &= (strides >= 1) & (tim_err <= self.timing_tol)
+    extra = self._extra_success(env_ids)
+    if extra is not None:
+      success &= extra
     b = self.env_bin[env_ids][valid]
     ok = success[valid]
     # Several envs may write the same bin in one call; sequential writes keep the ring.
@@ -190,6 +195,10 @@ class SpeedSGS:
       self.hist_ptr[bin_id] = (self.hist_ptr[bin_id] + k) % self.history
       self.hist_count[bin_id] = min(int(self.hist_count[bin_id]) + k, self.history)
     return int(valid.sum()), int(ok.sum())
+
+  def _extra_success(self, env_ids: torch.Tensor) -> torch.Tensor | None:
+    """Subclass hook: an extra per-env success condition (None = none)."""
+    return None
 
   def _update_frontier(self) -> None:
     if self.mode != "ladder":

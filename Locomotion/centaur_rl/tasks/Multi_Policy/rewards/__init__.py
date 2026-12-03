@@ -12,7 +12,7 @@ from mjlab.managers.reward_manager import RewardTermCfg
 
 from centaur_rl.tasks.Multi_Policy.gaits import GaitSpec
 
-from . import canter, canter_ub, gallop, gallop_ub, stand_ub, trot, trot_ub, walk, walk_ub
+from . import canter, canter_ub, gallop, gallop_ub, jump_gallop_ub, stand_ub, trot, trot_ub, walk, walk_ub
 
 REWARD_BUILDERS: dict[str, Callable[[GaitSpec], dict[str, RewardTermCfg]]] = {
   "walk": walk.rewards,
@@ -29,6 +29,7 @@ UB_REWARD_BUILDERS: dict[str, Callable[[GaitSpec], dict[str, RewardTermCfg]]] = 
   "trot": trot_ub.rewards,
   "canter": canter_ub.rewards,
   "gallop": gallop_ub.rewards,
+  "jump_gallop": jump_gallop_ub.rewards,
 }
 
 

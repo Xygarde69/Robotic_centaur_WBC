@@ -10,7 +10,9 @@
                                                -> trot / canter / gallop-refine
   Multi-Gait-UB_straight_flat_SGS-<Stage>      one centaur stage: -Stand-Refine,
                                                -Stand-Push, -Walk-Refine, -Trot-Refine,
-                                               -Canter-Refine, -Gallop-Refine. Waist in the
+                                               -Canter-Refine, -Gallop-Refine,
+                                               -Jump_gallop-Refine (walls, height scan).
+                                               Waist in the
                                                policy, arms on random IK poses. See
                                                docs/upper_body.md.
 """
@@ -18,7 +20,7 @@
 from mjlab.tasks.registry import register_mjlab_task
 
 from centaur_rl.tasks.Multi_Policy.env_cfg import PHASES, PUSH_PHASE, make_env_cfg
-from centaur_rl.tasks.Multi_Policy.gaits import CANTER, GAITS, GALLOP, STAND, TROT, WALK
+from centaur_rl.tasks.Multi_Policy.gaits import CANTER, GAITS, GALLOP, JUMP_GALLOP, STAND, TROT, WALK
 from centaur_rl.tasks.Multi_Policy.pipeline import (
   CENTAUR_PIPELINE_TASK_ID,
   EXPERIMENT_ROOT,
@@ -61,6 +63,7 @@ register_mjlab_task(
 _UB_STAGES = (
   (STAND, "refine"), (STAND, PUSH_PHASE),
   (WALK, "refine"), (TROT, "refine"), (CANTER, "refine"), (GALLOP, "refine"),
+  (JUMP_GALLOP, "refine"),  # walls + forward height scan (mdp/obstacles.py)
 )
 for _gait, _phase in _UB_STAGES:
   _iters = _gait.budget.push_iterations if _phase == PUSH_PHASE else _gait.budget.refine_iterations

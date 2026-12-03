@@ -48,7 +48,7 @@ from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationT
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.managers.termination_manager import TerminationTermCfg
 from mjlab.scene import SceneCfg
-from mjlab.sensor import ContactMatch, ContactSensorCfg
+from mjlab.sensor import ContactMatch, ContactSensorCfg, ObjRef, RayCastSensorCfg
 from mjlab.sim import MujocoCfg, SimulationCfg
 from mjlab.terrains import TerrainEntityCfg
 from mjlab.utils.noise import UniformNoiseCfg as Unoise
@@ -419,8 +419,93 @@ def make_env_cfg(
   )
   assert len(LEG_NAMES) == len(FOOT_SITES)
 
+  if spec.obstacles:
+    assert upper_body, "the obstacle course is built for the centaur (upper-body) layout"
+    _obstacles(cfg, spec, phase)
+
   if play:
     cfg.episode_length_s = int(1e9)
     cfg.observations["actor"].enable_corruption = False
     cfg.curriculum = {}  # no SGS: speeds uniform over the range, changed every 4-8 s
   return cfg
+
+
+##
+# Obstacle course (gaits.JUMP_GALLOP; mdp/obstacles.py).
+##
+
+# Height-scan noise (m). Off: the walls start at 3.5 cm and a 5 cm thick wall is one
+# or two 3 cm rays; noise would hide them.
+SCAN_NOISE = 0.0
+
+
+def _obstacles(cfg: ManagerBasedRlEnvCfg, spec: GaitSpec, phase: str) -> None:
+  """Walls, the forward height scan and the wall-height SGS on top of a centaur config.
+
+  The new observation terms go at the END of the actor and critic vectors: the expand
+  init (rl/runner.py) widens the parent's input layer by zero columns on the right.
+    actor   + height_scan (2 x 100 = 200, base height above each hit, m) + reserved (1)
+    critic  + height_scan (200) + reserved (1) + wall_state (4: distance to the wall's
+              near face, wall height, wall thickness, jump phase)
+  """
+  # Collision pairs: foot-ground and foot-wall only (mdp/obstacles.py).
+  cfg.scene.entities = {**cfg.scene.entities, mdp.WALL_ENTITY: mdp.wall_entity_cfg()}
+  cfg.events["wall_size_fields"] = EventTermCfg(func=mdp.wall_size_fields, mode="startup")
+  scan = RayCastSensorCfg(
+    name=mdp.SCAN_SENSOR,
+    frame=ObjRef(type="body", name="base_link", entity="robot"),
+    ray_alignment="yaw",
+    pattern=mdp.ForwardGridPatternCfg(),
+    max_distance=mdp.SCAN_MAX_DISTANCE,
+    exclude_parent_body=True,
+    include_geom_groups=(0,),  # terrain + wall; the robot's geoms are groups 2 / 3
+    debug_vis=True,
+  )
+  wall_contact = ContactSensorCfg(
+    name=mdp.WALL_CONTACT_SENSOR,
+    primary=ContactMatch(mode="geom", pattern="wall", entity=mdp.WALL_ENTITY),
+    secondary=ContactMatch(mode="subtree", pattern="base_link", entity="robot"),
+    fields=("found",),
+    reduce="none",
+    num_slots=1,
+  )
+  cfg.scene.sensors = (*cfg.scene.sensors, scan, wall_contact)
+  cfg.commands[mdp.OBSTACLE] = mdp.WallCourseCfg()
+
+  scan_obs = {"sensor_name": mdp.SCAN_SENSOR}
+  actor = cfg.observations["actor"].terms
+  critic = cfg.observations["critic"].terms
+  actor["height_scan"] = ObservationTermCfg(
+    func=mdp.height_scan, params=scan_obs,
+    noise=Unoise(n_min=-SCAN_NOISE, n_max=SCAN_NOISE) if SCAN_NOISE > 0 else None,
+  )
+  actor["reserved"] = ObservationTermCfg(func=mdp.reserved_input)
+  critic["height_scan"] = ObservationTermCfg(func=mdp.height_scan, params=scan_obs)
+  critic["reserved"] = ObservationTermCfg(func=mdp.reserved_input)
+  critic["wall_state"] = ObservationTermCfg(func=mdp.wall_state)
+
+  # Foot-wall contact does not terminate: it is the wall_hit penalty, once per wall.
+  cfg.terminations["off_path"] = TerminationTermCfg(func=mdp.off_path)
+
+  if "sgs" in cfg.curriculum:
+    sgs = cfg.curriculum["sgs"]
+    sgs.func = mdp.JumpSGS
+    sgs.params = {
+      k: sgs.params[k] for k in ("command_name", "speed_range", "err_abs", "err_rel", "err_yaw", "err_yaw_rel",
+                                  "history", "min_outcomes", "advance_threshold", "turn_max_lat_accel")
+    } | {
+      "height_range": mdp.WALL_HEIGHT_RANGE,
+      "thickness_range": mdp.WALL_THICKNESS_RANGE,
+      # Curvature 0 (straight) .. the tightest turn the lateral cap allows at the lowest
+      # speed (0.4 g at 6 m/s: r 9.2 m), and the gallop's own r_min.
+      "turn_range": (0.0, min(1.0 / spec.turn_radius_min, spec.turn_max_lat_accel / spec.sgs_speed_range[0] ** 2)),
+      # Frontiers (speed m/s, height m, thickness m, curvature 1/m): the gallop-refine
+      # parent runs to 8 m/s; the walls start at their minimum (7 cm), the turn straight.
+      "start": (8.0, mdp.WALL_HEIGHT_RANGE[0], mdp.WALL_THICKNESS_RANGE[0], 0.0),
+      "floor": (spec.sgs_speed_range[0], mdp.WALL_HEIGHT_RANGE[0], mdp.WALL_THICKNESS_RANGE[0], 0.0),
+      "steps": (0.25, 0.035, 0.05, 0.01),
+      "frontier_prob": 0.5,
+      # Per-wall success to step a frontier up (the ladders keep 0.8): jump_v4 sat at
+      # ~0.5-0.6 per wall on every axis for 700 iterations at 0.8.
+      "advance_threshold": 0.7,
+    }

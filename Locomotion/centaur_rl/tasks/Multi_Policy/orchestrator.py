@@ -25,7 +25,7 @@ Centaur (active upper body: stand -> stand-push -> walk, two deployed policies):
 
     python train.py --centaur [pipeline options] [stage options]
     (= --task Centaur_straight_flat_SGS). Same options, plus --push-iterations N (stand
-    push stage, 0 disables it); --gaits takes a contiguous subset of: stand walk trot canter gallop. Logs under
+    push stage, 0 disables it); --gaits takes a contiguous subset of: stand walk trot canter gallop jump_gallop. Logs under
     logs/rsl_rl/multigait_ub/<run>/.
 
 Everything else is forwarded unchanged to every training stage's train.py, e.g.
@@ -49,7 +49,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from centaur_rl.tasks.Multi_Policy.gaits import CENTAUR_GAITS, GAITS, check_gait_chain
+from centaur_rl.tasks.Multi_Policy.gaits import CENTAUR_CHAIN, GAITS, check_gait_chain
 from centaur_rl.tasks.Multi_Policy.gaits import describe as describe_gaits
 from centaur_rl.tasks.Multi_Policy.pipeline import (
   CENTAUR_PIPELINE_TASK_ID,
@@ -72,7 +72,7 @@ TRAIN_SCRIPT = REPO_ROOT / "scripts" / "train.py"
 
 def _parser(centaur: bool = False) -> argparse.ArgumentParser:
   task = CENTAUR_PIPELINE_TASK_ID if centaur else PIPELINE_TASK_ID
-  chain = "stand -> stand-push -> walk (centaur)" if centaur else "walk -> trot -> canter -> gallop"
+  chain = "stand -> stand-push -> walk -> trot -> canter -> gallop -> jump_gallop (centaur)" if centaur else "walk -> trot -> canter -> gallop"
   p = argparse.ArgumentParser(
     prog=f"train.py --task {task}",
     description=f"Multi-gait pipeline ({chain}). Unknown options are forwarded to every "
@@ -80,7 +80,7 @@ def _parser(centaur: bool = False) -> argparse.ArgumentParser:
   )
   p.add_argument("--run-name", default="")
   p.add_argument("--resume", action="store_true")
-  p.add_argument("--gaits", nargs="+", default=[g.name for g in (CENTAUR_GAITS if centaur else GAITS)])
+  p.add_argument("--gaits", nargs="+", default=[g.name for g in (CENTAUR_CHAIN if centaur else GAITS)])
   p.add_argument("--push-iterations", type=int, help="centaur: stand push stage budget (0 = none)")
   p.add_argument("--only", nargs="+", default=[])
   p.add_argument("--stop-after", default="")
@@ -173,7 +173,7 @@ def _train_cmd(
     cmd += ["--agent.stage.init-checkpoint", ckpt]
   elif job.init_checkpoint:
     cmd += ["--agent.stage.init-checkpoint", job.init_checkpoint]
-  if job.init_mode == "fork":
+  if job.init_mode in ("fork", "expand"):
     cmd += [
       "--agent.stage.critic-warmup-iterations", str(job.critic_warmup),
       "--agent.stage.std-floor", str(job.std_floor),

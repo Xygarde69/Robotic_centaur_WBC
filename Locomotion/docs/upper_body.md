@@ -78,3 +78,51 @@ steady speed (2 m/s^2 -> 11.5 deg).
 
 Push (`mdp.SustainedPush`, stand-push only): x and y each |F| in [1, 15] N, random sign,
 heading frame, held 1-4 s; upper bound ramps 10 -> 80 N over 200 iterations; the stand rewards lean the robot away from it (com_against_push).
+
+## Jump gallop (walls)
+
+Task `Multi-Gait-UB_straight_flat_SGS-Jump_gallop-Refine`, the stage after `gallop-refine`
+in the centaur pipeline (`gaits.JUMP_GALLOP`, `mdp/obstacles.py`, `rewards/jump_gallop_ub.py`).
+
+- **Init (`expand`)**: the gallop-refine actor and critic, input layers widened with
+  zero-weight columns for the new terms appended at the end (actor 71 -> 272, critic
+  144 -> 349). At iteration 0 it gallops exactly like the gallop. Critic warmup 10 (the
+  critic is inherited too: 50 jolted v3-v5 at the unfreeze, 0 jolted v8 at iteration 0), std floor 0.3, normalizer counts capped at 2M so the new inputs' statistics adapt.
+- **Actor inputs**: `height_scan`, 200 rays: 2 rows parallel to the roll axis (15 cm
+  apart, y -0.075 / 0.075 m) of 100 rays at 6 cm, 0.2 to 6.14 m ahead; base height above
+  each hit, no noise; and
+  `reserved`, one spare input (zeros, no function yet). Critic: the same, plus
+  `wall_state` (distance to the near face, wall height, wall thickness, jump phase).
+- **Walls**: 3 m long, placed on the path the centaur is actually running: the arc
+  through the base along its running direction (EMA of the horizontal velocity, tau
+  0.5 s) with the measured curvature (EMA of yaw rate / speed), not the commanded
+  radius. Until a wall's near face is 8.14 m ahead (beyond the 6.14 m scan) it is
+  re-placed on the current arc every step, perpendicular to the path, then wall and arc
+  lock. Gap between walls (arc length, and to the first one) = U(20, 30) m x v_cmd / 6 m/s.
+  Thickness 0.05-1.0 m and height 0.07-0.7 m per wall, with thickness x height
+  <= 350 cm^2. Thickness is the wall geom's per-env size.
+- **SGS (continuous, `JumpSGS`)**: frontiers on speed (6-12 m/s, starts at 8, step 0.25),
+  height (0.07-0.7 m, starts 0.07, step 0.035), thickness (starts 0.05, step 0.05) and turn
+  curvature (0-0.109 1/m, i.e. down to r 9.2 m, starts straight, step 0.01; random
+  direction), with v^2 / r <= 0.4 g. Half the
+  episodes push one open axis to F + U(0, step); the rest replay uniform below the
+  frontiers. Outcomes are per wall: cleared with speed and yaw rate tracked since it
+  was placed = success; the episode failing while it is pending = failure (time-out: no
+  outcome). An axis steps up at >= 0.7 success over >= 50 of its frontier walls.
+- **Collisions**: only foot-ground and foot-wall (wall contype 0 / conaffinity 1).
+- **Terminations**: the base more than 1.5 m off the locked arc. A foot touching a wall
+  does not end the episode: wall_hit -150 x event once per wall (-3), and that wall
+  counts as failed (no wall_cleared).
+- **Jump phase**: starts when the gallop clock enters its flight window (every leg in
+  its swing window; the feet need not be up yet) inside the take-off zone: base to the
+  near face within 0.6 m of d* = v_cmd * sqrt(2 (h + 0.05) / g) + 0.35 m. Ends 0.6 m past
+  the far face. The clock holds in its flight window while every foot is up, and runs on
+  at touchdown. foot_suspension, unscheduled_flight and flight_duration are off, and
+  track_linear_velocity's v_z term is off.
+- **New rewards**: jump_takeoff +1.0 (rising part of the jump: clamp(v_z / v_z*, 0, 1),
+  v_z* = sqrt(2 g (h + 0.05))), wall_hit -150 x event (once per wall), action_rate_l2
+  x0.25 in the jump phase, jump_tilt +0.5 (exp(-(pitch - target)^2 / 0.1^2); target nose-up
+  theta* while rising, nose-down -theta* while falling, theta* = atan(sqrt(2 g (h + 0.05))
+  / v_cmd)), jump_limbs +0.25 (tanh(knee opening difference / 0.3 rad); rising: fore
+  knees more folded than hind +, falling: flipped), wall_cleared +10 x event (base past
+  the far face, inside the path), landing_impact -0.5 (> 3 BW, jump phase + 0.3 s).

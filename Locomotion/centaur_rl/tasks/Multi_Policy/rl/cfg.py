@@ -13,10 +13,13 @@ class MultiGaitStageCfg:
   """How a stage starts. Set by the orchestrator, overridable as --agent.stage.<field>."""
 
   name: str = ""
-  init_mode: Literal["none", "fork", "continue"] = "none"
+  init_mode: Literal["none", "fork", "continue", "expand"] = "none"
   """none: from scratch. fork: actor only from init_checkpoint (new gait: fresh critic,
   fresh optimizer, critic warmup, std floor, normalizer re-adaptation). continue: actor,
-  critic and optimizer (same gait, next phase)."""
+  critic and optimizer (same gait, next phase). expand: actor AND critic from
+  init_checkpoint with their input layers widened for new observation terms appended at
+  the end (zero weights, normalizer mean 0 / var 1), fresh optimizer, plus fork's critic
+  warmup, std floor and normalizer re-adaptation (jump gallop from the gallop)."""
   init_checkpoint: str = ""
   critic_warmup_iterations: int = 0
   """fork: first N iterations update the critic only (actor frozen), so the new gait's

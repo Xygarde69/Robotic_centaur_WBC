@@ -77,6 +77,11 @@ class GaitCommand(CommandTerm):
 
     # Play only: callable(command, dt) that steers the turn each step (tools/joystick.py).
     self.joystick = None
+    # [B] bool, set each step by the obstacle course (mdp/obstacles.WallCourse): during a
+    # jump the clock does not time the flight. With every foot off the ground inside the
+    # clock's flight window, the clock holds at the last step of that window until a foot
+    # touches down, then runs on.
+    self.flight_hold = torch.zeros(n, dtype=torch.bool, device=dev)
 
     self._next_speed = torch.zeros(n, device=dev)
     self._has_next = torch.zeros(n, dtype=torch.bool, device=dev)
@@ -272,7 +277,9 @@ class GaitCommand(CommandTerm):
       ids = env_ids[~starting]
       if self.cfg.resample_mid_episode:
         sgs = self._sgs()
-        if sgs is not None and self.cfg.turns and self.cfg.play_radius is None:
+        # Keep the episode's difficulty bin legal: turn radius (refine) or wall height (obstacles).
+        axis = sgs is not None and (self.cfg.turns or getattr(sgs, "axis", "radius") != "radius")
+        if axis and self.cfg.play_radius is None:
           v = sgs.resample_speed(ids)  # speeds that have this episode's radius unlocked
         else:
           v = self._uniform_speed(len(ids))
@@ -296,9 +303,15 @@ class GaitCommand(CommandTerm):
     dt = self._env.step_dt
     if self.joystick is not None:
       self.joystick(self, dt)
-    self.gait_cycles = torch.where(
-      self.is_moving(), self.gait_cycles + dt * self.stride_freq, self.gait_cycles
-    )
+    step = dt * self.stride_freq
+    if self.flight_hold.any():
+      sensor = self._env.scene[self.cfg.contact_sensor]
+      airborne = ~(sensor.data.current_contact_time > 0).any(dim=1)
+      in_flight = ~(self.leg_phase() < self.duty).any(dim=1)
+      next_phase = ((self.gait_cycles + step).unsqueeze(1) + self.offsets) % 1.0
+      leaving = (next_phase < self.duty).any(dim=1)
+      step = torch.where(self.flight_hold & airborne & in_flight & leaving, 0.0, step)
+    self.gait_cycles = torch.where(self.is_moving(), self.gait_cycles + step, self.gait_cycles)
 
   def _update_metrics(self) -> None:
     dt = self._env.step_dt

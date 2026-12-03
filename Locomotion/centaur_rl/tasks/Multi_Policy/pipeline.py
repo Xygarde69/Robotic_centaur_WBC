@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from centaur_rl.tasks.Multi_Policy.gaits import CENTAUR_GAITS, GAITS, GaitSpec
+from centaur_rl.tasks.Multi_Policy.gaits import CENTAUR_CHAIN, GAITS, GaitSpec
 
 PIPELINE_TASK_ID = "Multi-Gait_straight_flat_SGS"
 # The ladder's advance rule (env_cfg._sgs: advance_threshold, min_outcomes).
@@ -49,7 +49,9 @@ def stage_task_id(spec: GaitSpec, phase: str) -> str:
 #   stand-refine  from scratch      stand still, arms on random IK poses
 #   stand-push    continue          + sustained 10-80 N pushes on the upper body
 #   walk-refine   fork <- stand-push  the walk (same WALK spec as the legs-only robot)
-# Two deployed policies: stand (stand-push) and walk (walk-refine).
+#   trot / canter / gallop-refine        as in the legs-only plan
+#   jump_gallop-refine  expand <- gallop-refine  walls + forward height scan
+#                       (the gallop's actor and critic with zero-weight inputs added)
 UB_TASK_PREFIX = "Multi-Gait-UB_straight_flat_SGS"
 UB_EXPERIMENT_ROOT = "multigait_ub"
 CENTAUR_PIPELINE_TASK_ID = "Centaur_straight_flat_SGS"
@@ -227,15 +229,17 @@ def build_plan(opts: PlanOptions | None = None) -> list[Job]:
 
 def build_centaur_plan(opts: PlanOptions | None = None) -> list[Job]:
   """stand-refine -> stand-push -> walk-refine -> trot-refine -> canter-refine ->
-  gallop-refine (see CENTAUR_PIPELINE_TASK_ID). Walk forks from the stand; trot and
-  canter fork from the previous gait's refine (at its fork_iteration); the gallop
-  trains from scratch (fork_from_previous=False), as in the legs-only plan. No handoff
-  banks or handoff stages for the centaur."""
-  opts = opts or PlanOptions(gaits=tuple(g.name for g in CENTAUR_GAITS))
-  gaits = [g for g in CENTAUR_GAITS if g.name in opts.gaits]
-  idx = [CENTAUR_GAITS.index(g) for g in gaits]
+  gallop-refine -> jump_gallop-refine (see CENTAUR_PIPELINE_TASK_ID). Walk forks from
+  the stand; trot and canter fork from the previous gait's refine (at its
+  fork_iteration); the gallop trains from scratch (fork_from_previous=False), as in the
+  legs-only plan; the jump gallop EXPANDS the gallop (runner init_mode "expand"), or
+  --init-checkpoint when it is the first stage of the plan. No handoff banks or handoff
+  stages for the centaur."""
+  opts = opts or PlanOptions(gaits=tuple(g.name for g in CENTAUR_CHAIN))
+  gaits = [g for g in CENTAUR_CHAIN if g.name in opts.gaits]
+  idx = [CENTAUR_CHAIN.index(g) for g in gaits]
   if not gaits or idx != list(range(idx[0], idx[0] + len(idx))):
-    raise ValueError(f"centaur gaits must be a contiguous subset of {[g.name for g in CENTAUR_GAITS]}")
+    raise ValueError(f"centaur gaits must be a contiguous subset of {[g.name for g in CENTAUR_CHAIN]}")
 
   def pick(override, default):
     return default if override is None else override
@@ -254,14 +258,17 @@ def build_centaur_plan(opts: PlanOptions | None = None) -> list[Job]:
     elif prev is not None and prev.name != "stand" and b.fork_from_previous:
       parent = f"{prev.name}-refine"
       refine.parent_iteration = pick(opts.fork_iteration, prev.budget.fork_iteration)
+    # The obstacle stage keeps the previous policy and adds inputs (its scan).
+    inherit = "expand" if g.obstacles else "fork"
     if parent is not None:
-      refine.init_mode, refine.parent = "fork", parent
+      refine.init_mode, refine.parent = inherit, parent
       refine.critic_warmup = pick(opts.critic_warmup, b.critic_warmup_iterations)
       refine.std_floor = b.fork_std_floor
       refine.normalizer_window = opts.normalizer_window
     elif opts.init_checkpoint and not jobs:
-      refine.init_mode, refine.init_checkpoint = opts.init_mode, opts.init_checkpoint
-      if refine.init_mode == "fork":
+      refine.init_mode = inherit if g.obstacles else opts.init_mode
+      refine.init_checkpoint = opts.init_checkpoint
+      if refine.init_mode in ("fork", "expand"):
         refine.critic_warmup = pick(opts.critic_warmup, b.critic_warmup_iterations)
         refine.std_floor = b.fork_std_floor
         refine.normalizer_window = opts.normalizer_window
@@ -318,7 +325,7 @@ def describe(jobs: list[Job]) -> str:
         src = f"{j.init_mode} <- {j.init_checkpoint}"
       else:
         src = "scratch"
-      extra = f" warmup={j.critic_warmup} std>={j.std_floor}" if j.init_mode == "fork" else ""
+      extra = f" warmup={j.critic_warmup} std>={j.std_floor}" if j.init_mode in ("fork", "expand") else ""
       banks = f" banks={j.banks}" if j.banks else ""
       lines.append(f"{k:2d}. TRAIN  {j.name:15s} {j.iterations:6d} it  {src}{extra}{banks}")
     else:
