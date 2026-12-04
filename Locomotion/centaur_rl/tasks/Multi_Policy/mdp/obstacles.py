@@ -2,7 +2,7 @@
 
 Scene
   wall      one mocap box per env, WALL_LENGTH (3 m) across the path. Its thickness t
-            (along the path) and height h come from JumpSGS per wall: t 0.05-1.0 m, h 0.07-0.7 m,
+            (along the path) and height h come from JumpSGS per wall: t 0.05-1.0 m, h 0.30-0.7 m,
             with t * h <= WALL_AREA_CAP (350 cm^2). t is the geom's size, per env (>=
             WALL_MIN_GEOM; geom_size, geom_rbound and geom_aabb are
             expanded per world by the startup event wall_size_fields). h is set by sinking
@@ -42,6 +42,18 @@ WallCourse (command term "obstacle")
   foot is off the ground inside the clock's flight window, the clock holds at the end of
   that window until a foot touches, then runs on (GaitCommand.flight_hold).
 
+  Phase lock (a rider "seeing a stride"): from the wall's placement until the base
+  reaches the take-off point (d* before the near face), the gait clock's stride frequency
+  is steered so the centre of its flight window arrives exactly there. At placement (and
+  again whenever the plan leaves the allowed band while still >= PHASE_LOCK_REPLAN_T away)
+  a target cycle count C* = cycles + N + delta is chosen: delta the phase to the flight
+  window's centre, N whole strides, the f = (C* - cycles) / t closest to f(v_cmd) inside
+  f(v_cmd) x (1 +- PHASE_LOCK_BAND) and the gait's f_min..f_max; t = distance to go /
+  the base's speed (velocity EMA). Every step f = (C* - cycles) / t (clamped), so it is
+  closed loop on the actual speed, except in the last PHASE_LOCK_HOLD_T, where f is
+  held. The duty stays f(v_cmd)'s. Outside the approach the
+  frequency is f(v_cmd). With 25-60 m of approach the change is ~5%.
+
   Cleared: the base crosses the wall's far face inside the path without a foot having
   touched that wall (wall_cleared bonus). A foot touching the wall does not end the
   episode: the first contact with each wall is charged once (wall_hit).
@@ -71,6 +83,7 @@ from .rewards import _grf_substeps, _robot_weight
 if TYPE_CHECKING:
   from mjlab.envs import ManagerBasedRlEnv
   from mjlab.managers.curriculum_manager import CurriculumTermCfg
+  from mjlab.managers.scene_entity_config import SceneEntityCfg
 
   from .command import GaitCommand
 
@@ -81,7 +94,7 @@ WALL_CONTACT_SENSOR = "wall_contact"
 
 WALL_LENGTH = 3.0  # m, across the path
 WALL_MAX_HEIGHT = 0.7  # m, the box's real height (sunk to set the visible one)
-WALL_HEIGHT_RANGE = (0.07, 0.70)  # SGS axis, m
+WALL_HEIGHT_RANGE = (0.30, 0.70)  # SGS axis, m
 WALL_THICKNESS_RANGE = (0.05, 1.0)  # SGS axis, m, along the path
 WALL_MIN_GEOM = WALL_THICKNESS_RANGE[0]  # m, never thinner
 WALL_AREA_CAP = 0.035  # m^2: thickness x height <= 350 cm^2
@@ -101,6 +114,11 @@ TAKEOFF_MARGIN = 0.05  # m, hoof clearance above the wall the take-off distance 
 TAKEOFF_OFFSET = 0.35  # m, added to the ballistic take-off distance
 TAKEOFF_HALF = 0.6  # m, take-off zone half width
 LANDING_WINDOW = 0.3  # s after the jump phase in which landing_impact still counts
+# Phase lock: on the approach the stride frequency may move this far from f(v_cmd) (and
+# stays inside the gait's f_min..f_max) so a clock flight window lands on the take-off point.
+PHASE_LOCK_BAND = 0.15
+PHASE_LOCK_REPLAN_T = 0.5  # s: closer than this to the take-off point the plan is kept (only clamped)
+PHASE_LOCK_HOLD_T = 0.3  # s: closer than this the frequency is held (no terminal correction)
 
 # Scan.
 SCAN_RAYS_X = 100  # per row
@@ -236,6 +254,11 @@ class WallCourse(CommandTerm):
     self.metrics["jump_phase"] = torch.zeros(n, device=dev)
     self.metrics["path_offset"] = torch.zeros(n, device=dev)
     self.metrics["path_radius"] = torch.zeros(n, device=dev)
+    # Phase lock: target gait cycle count at the take-off point (nan = no plan).
+    self.lock_target = torch.full((n,), math.nan, device=dev)
+    self.lock_on = torch.zeros(n, dtype=torch.bool, device=dev)
+    # |phase error| (cycles, 0-0.5) to the flight window's centre at the last take-off point.
+    self.metrics["takeoff_phase_err"] = torch.zeros(n, device=dev)
     self._events_step = -1
     self._over = torch.zeros(n, dtype=torch.bool, device=dev)
     self._buried = torch.tensor([0.0, 0.0, -10.0, 1.0, 0.0, 0.0, 0.0], device=dev)
@@ -343,6 +366,72 @@ class WallCourse(CommandTerm):
   def landing(self) -> torch.Tensor:
     return self.jump | (self.landing_t > 0.0)
 
+  def lava_zone(self) -> torch.Tensor:
+    """[B] the base is between the take-off point (d* before the near face) and
+    JUMP_END_DIST past the far face: the stretch a jump crosses in the air."""
+    x = self.past_far_face()
+    near = -x - self.wall_t
+    return self.placed & self.locked & (near <= self.takeoff_dist()) & (x <= JUMP_END_DIST)
+
+  def _flight_centre(self, gait: GaitCommand, ids: torch.Tensor, samples: int = 100) -> torch.Tensor:
+    """[k] cycle fraction (0-1) of the centre of the clock's flight window (every leg in
+    swing; the gallop has one per stride): circular mean of the flight phases."""
+    grid = (torch.arange(samples, device=self.device) + 0.5) / samples  # [G]
+    phase = (grid.view(1, -1, 1) + gait.offsets.unsqueeze(1)) % 1.0  # [1, G, feet]
+    flight = ~(phase < gait.duty[ids].unsqueeze(1)).any(dim=2)  # [k, G]
+    ang = 2.0 * math.pi * grid
+    s = (flight.float() * torch.sin(ang)).sum(dim=1)
+    c = (flight.float() * torch.cos(ang)).sum(dim=1)
+    return (torch.atan2(s, c) / (2.0 * math.pi)) % 1.0
+
+  def _phase_lock(self, gait: GaitCommand, near: torch.Tensor) -> None:
+    """Set gait.stride_freq for the next step (see the module docstring)."""
+    f_nom = gait.frequency_of(gait.speed)
+    dist = near - self.takeoff_dist()
+    active = self.placed & ~self.jump & (dist > 0.0) & gait.is_moving()
+    # Lock released (take-off point reached, or the jump phase opened just before it): log
+    # the clock's phase error to its flight centre, projected to the take-off point.
+    arrived = (self.lock_on & ~active & ~torch.isnan(self.lock_target)).nonzero().flatten()
+    if len(arrived):
+      speed = self.vel_ema[arrived].norm(dim=1).clamp(min=RUN_DIR_MIN_SPEED)
+      proj = gait.gait_cycles[arrived] + gait.stride_freq[arrived] * dist[arrived].clamp(min=0.0) / speed
+      err = (self._flight_centre(gait, arrived) - proj) % 1.0
+      self.metrics["takeoff_phase_err"][arrived] = torch.minimum(err, 1.0 - err)
+    self.lock_on = active
+    f = f_nom.clone()
+    ids = active.nonzero().flatten()
+    if len(ids):
+      c = gait.gait_cycles[ids]
+      fn = f_nom[ids]
+      lo = (fn * (1.0 - PHASE_LOCK_BAND)).clamp(min=gait.cfg.f_min)
+      hi = (fn * (1.0 + PHASE_LOCK_BAND)).clamp(max=gait.cfg.f_max)
+      lo = torch.minimum(lo, fn)
+      hi = torch.maximum(hi, fn)
+      speed = self.vel_ema[ids].norm(dim=1).clamp(min=RUN_DIR_MIN_SPEED)
+      t = (dist[ids] / speed).clamp(min=self._env.step_dt)
+      target = self.lock_target[ids]
+      f_keep = (target - c) / t
+      bad = torch.isnan(target) | (target <= c) | (f_keep < lo) | (f_keep > hi)
+      replan = torch.isnan(target) | (bad & (t >= PHASE_LOCK_REPLAN_T))
+      if replan.any():
+        delta = (self._flight_centre(gait, ids) - c) % 1.0
+        n0 = torch.floor(fn * t - delta).clamp(min=0.0)
+        fa, fb = (n0 + delta) / t, (n0 + 1.0 + delta) / t
+        # Distance outside [lo, hi] (0 when feasible), then closeness to f(v_cmd).
+        out_a = (lo - fa).clamp(min=0.0) + (fa - hi).clamp(min=0.0)
+        out_b = (lo - fb).clamp(min=0.0) + (fb - hi).clamp(min=0.0)
+        pick_b = (out_b < out_a) | ((out_b == out_a) & ((fb - fn).abs() < (fa - fn).abs()))
+        new_target = c + torch.where(pick_b, n0 + 1.0, n0) + delta
+        target = torch.where(replan, new_target, target)
+        self.lock_target[ids] = target
+      f_new = ((target - c) / t).clamp(lo, hi)
+      # The last PHASE_LOCK_HOLD_T: keep the frequency (a residual over a vanishing t would
+      # swing it to the band's edge for a ~0.01-cycle correction).
+      f[ids] = torch.where(t < PHASE_LOCK_HOLD_T, gait.stride_freq[ids], f_new)
+    done = ~active
+    self.lock_target[done] = math.nan
+    gait.stride_freq = f
+
   # ---------------------------------------------------------------- CommandTerm
   def _resample_command(self, env_ids: torch.Tensor) -> None:
     if not (self.command_counter[env_ids] == 0).all():
@@ -359,6 +448,8 @@ class WallCourse(CommandTerm):
     self.hits[env_ids] = 0.0
     self.wall_h[env_ids] = 0.0
     self.wall_t[env_ids] = 0.0
+    self.lock_target[env_ids] = math.nan
+    self.lock_on[env_ids] = False
     self.wall.write_mocap_pose_to_sim(self._buried.repeat(len(env_ids), 1), env_ids)
 
   def _gap(self, env_ids: torch.Tensor) -> torch.Tensor:
@@ -378,6 +469,7 @@ class WallCourse(CommandTerm):
     self.locked[env_ids] = False
     self.jump[env_ids] = False
     self.wall_hit[env_ids] = False
+    self.lock_target[env_ids] = math.nan  # a new wall: a new plan
     for buf in (self.w_err_x, self.w_err_yaw, self.w_cmd, self.w_cmd_yaw, self.w_steps):
       buf[env_ids] = 0.0
     self.s_rem[env_ids] = d
@@ -488,6 +580,7 @@ class WallCourse(CommandTerm):
     if len(passed):
       self._place(passed)
     gait.flight_hold = self.jump
+    self._phase_lock(gait, -self.past_far_face() - self.wall_t)
 
   def _update_metrics(self) -> None:
     self.metrics["walls_cleared"] = self.cleared.clone()
@@ -555,6 +648,16 @@ def scaled_in_jump(env: ManagerBasedRlEnv, term, scale: float, command_name_obst
   """`term(env, **params)` times `scale` during the jump phase (1 outside it)."""
   jump = _course(env, command_name_obstacle).jump
   return term(env, **params) * torch.where(jump, scale, 1.0)
+
+
+def jump_hip_roll(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg,
+                  command_name_obstacle: str = OBSTACLE) -> torch.Tensor:
+  """Jump phase only: sum over `asset_cfg`'s joints (the hip ab/ad <leg>_1, default 0) of
+  their squared deviation from the default pose, so the legs tuck instead of rolling out."""
+  robot: Entity = env.scene[asset_cfg.name]
+  ids = asset_cfg.joint_ids
+  dev = robot.data.joint_pos[:, ids] - robot.data.default_joint_pos[:, ids]
+  return dev.square().sum(dim=1) * _course(env, command_name_obstacle).jump.float()
 
 
 def track_linear_velocity_jump(
@@ -628,6 +731,15 @@ def jump_takeoff(env: ManagerBasedRlEnv, command_name: str = OBSTACLE) -> torch.
   target = torch.sqrt(2.0 * GRAVITY * (course.wall_h + TAKEOFF_MARGIN))
   rising = course.jump & (vz > 0.0)
   return (vz / target).clamp(0.0, 1.0) * rising.float()
+
+
+def jump_lava(env: ManagerBasedRlEnv, sensor_name: str, command_name: str = OBSTACLE) -> torch.Tensor:
+  """Negative weight ("the floor is lava"): the number of feet touching the ground while
+  the base is in WallCourse.lava_zone (take-off point d* before the near face to
+  JUMP_END_DIST past the far face, ~3 m at 8 m/s for 30 cm: too long to step over)."""
+  sensor: ContactSensor = env.scene[sensor_name]
+  feet = (sensor.data.found > 0).float().sum(dim=1)
+  return feet * _course(env, command_name).lava_zone().float()
 
 
 def wall_cleared(env: ManagerBasedRlEnv, command_name: str = OBSTACLE) -> torch.Tensor:
@@ -710,6 +822,7 @@ class JumpSGS:
     self.history = int(p.get("history", 100))
     self.min_outcomes = int(p.get("min_outcomes", 50))
     self.advance_threshold = float(p.get("advance_threshold", 0.8))
+    self.start_steps = int(p.get("start_steps", 0))  # frontiers hold until this many env steps
     self.err_abs = p.get("err_abs", 0.1)
     self.err_rel = p.get("err_rel", 0.1)
     self.err_yaw = p.get("err_yaw", 0.2)
@@ -801,6 +914,8 @@ class JumpSGS:
     return self.hist.sum(-1).float() / self.hist_count.clamp(min=1).float()
 
   def _update_frontiers(self) -> None:
+    if int(self._env.common_step_counter) < self.start_steps:
+      return
     mastered = (self.hist_count >= self.min_outcomes) & (self.success_rates() >= self.advance_threshold) & ~self.done
     if not mastered.any():
       return

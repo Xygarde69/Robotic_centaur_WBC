@@ -452,7 +452,7 @@ JUMP_GALLOP = replace(
   obstacles=True,
   refine_handoff_prob=0.0,
   budget=StageBudget(
-    refine_iterations=5000, handoff_iterations=0, critic_warmup_iterations=10, fork_std_floor=0.3,
+    refine_iterations=5000, handoff_iterations=0, critic_warmup_iterations=10, fork_std_floor=0.35,
   ),
 )
 

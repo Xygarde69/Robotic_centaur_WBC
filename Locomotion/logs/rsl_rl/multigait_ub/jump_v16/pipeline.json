@@ -1,0 +1,19 @@
+{
+  "jobs": {
+    "jump_gallop-refine": {
+      "status": "running",
+      "started": "2026-12-04T14:02:16"
+    }
+  },
+  "run": "jump_v16",
+  "task": "Centaur_straight_flat_SGS",
+  "plan": [
+    " 0. TRAIN  jump_gallop-refine   5000 it  expand <- /home/cuck/Documents/Projects/Centaur/Locomotion/policies/centaur/gallop.pt warmup=10 std>=0.35",
+    "deployed: jump_gallop=jump_gallop-refine"
+  ],
+  "gait_warnings": [],
+  "forwarded_args": [
+    "--env.scene.num-envs",
+    "6122"
+  ]
+}
