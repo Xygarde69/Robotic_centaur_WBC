@@ -2,8 +2,8 @@
 
 Scene
   wall      one mocap box per env, WALL_LENGTH (3 m) across the path. Its thickness t
-            (along the path) and height h come from JumpSGS per wall: t 0.05-1.0 m, h 0.30-0.7 m,
-            with t * h <= WALL_AREA_CAP (350 cm^2). t is the geom's size, per env (>=
+            (along the path) and height h come from JumpSGS per wall: t 0.20-0.50 m, h 0.30-0.7 m,
+            with t * h <= WALL_AREA_CAP (none). t is the geom's size, per env (>=
             WALL_MIN_GEOM; geom_size, geom_rbound and geom_aabb are
             expanded per world by the startup event wall_size_fields). h is set by sinking
             the WALL_MAX_HEIGHT box into the ground (centre z = h - WALL_MAX_HEIGHT / 2).
@@ -95,9 +95,9 @@ WALL_CONTACT_SENSOR = "wall_contact"
 WALL_LENGTH = 3.0  # m, across the path
 WALL_MAX_HEIGHT = 0.7  # m, the box's real height (sunk to set the visible one)
 WALL_HEIGHT_RANGE = (0.30, 0.70)  # SGS axis, m
-WALL_THICKNESS_RANGE = (0.05, 1.0)  # SGS axis, m, along the path
+WALL_THICKNESS_RANGE = (0.20, 0.50)  # SGS axis, m, along the path
 WALL_MIN_GEOM = WALL_THICKNESS_RANGE[0]  # m, never thinner
-WALL_AREA_CAP = 0.035  # m^2: thickness x height <= 350 cm^2
+WALL_AREA_CAP = math.inf  # m^2: thickness x height cap (none: t and h independent)
 
 # Course (m, along the path).
 WALL_GAP = (20.0, 30.0)  # at GAP_REF_SPEED; scales linearly with the commanded speed

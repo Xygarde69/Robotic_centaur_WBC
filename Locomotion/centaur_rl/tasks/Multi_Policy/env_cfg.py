@@ -69,7 +69,7 @@ from centaur_rl.tasks.Multi_Policy.pipeline import LADDER_ADVANCE_THRESHOLD, LAD
 from centaur_rl.tasks.Multi_Policy.rewards import build_rewards
 from centaur_rl.tasks.Multi_Policy.rewards.common import COMMAND, CONTACT_SENSOR, FOOT_SITES, RAMPED_PENALTIES
 
-JUMP_START_THICKNESS = 0.10  # m, the jump SGS's thickness frontier (and replay floor) start
+JUMP_START_THICKNESS = 0.20  # m, the jump SGS's thickness frontier (and replay floor) start
 FRONTIER_START_ITERATIONS = 300  # the jump SGS holds every frontier until this iteration
 STEPS_PER_ITERATION = 48  # num_steps_per_env at 100 Hz (rl/cfg.py: round(24 / k))
 
@@ -504,7 +504,7 @@ def _obstacles(cfg: ManagerBasedRlEnvCfg, spec: GaitSpec, phase: str) -> None:
       # speed (0.4 g at 6 m/s: r 9.2 m), and the gallop's own r_min.
       "turn_range": (0.0, min(1.0 / spec.turn_radius_min, spec.turn_max_lat_accel / spec.sgs_speed_range[0] ** 2)),
       # Frontiers (speed m/s, height m, thickness m, curvature 1/m): the gallop-refine
-      # parent runs to 8 m/s; the walls start at 30 cm x 10 cm, the turn straight.
+      # parent runs to 8 m/s; the walls start at 30 cm x 20 cm, the turn straight.
       "start": (8.0, mdp.WALL_HEIGHT_RANGE[0], JUMP_START_THICKNESS, 0.0),
       "floor": (spec.sgs_speed_range[0], mdp.WALL_HEIGHT_RANGE[0], JUMP_START_THICKNESS, 0.0),
       # No frontier advances before this many iterations (env steps = iterations x steps/it).

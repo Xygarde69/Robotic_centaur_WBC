@@ -99,10 +99,10 @@ in the centaur pipeline (`gaits.JUMP_GALLOP`, `mdp/obstacles.py`, `rewards/jump_
   radius. Until a wall's near face is 8.14 m ahead (beyond the 6.14 m scan) it is
   re-placed on the current arc every step, perpendicular to the path, then wall and arc
   lock. Gap between walls (arc length, and to the first one) = U(20, 30) m x v_cmd / 6 m/s.
-  Thickness 0.05-1.0 m and height 0.30-0.7 m per wall, with thickness x height
-  <= 350 cm^2. Thickness is the wall geom's per-env size.
+  Thickness 0.20-0.50 m and height 0.30-0.7 m per wall, drawn independently (no
+  thickness x height cap). Thickness is the wall geom's per-env size.
 - **SGS (continuous, `JumpSGS`)**: frontiers on speed (6-12 m/s, starts at 8, step 0.25),
-  height (0.30-0.7 m, starts 0.30, step 0.035), thickness (starts 0.10, step 0.05; no frontier moves before iteration 300) and turn
+  height (0.30-0.7 m, starts 0.30, step 0.035), thickness (0.20-0.50 m, starts 0.20, step 0.05; no frontier moves before iteration 300) and turn
   curvature (0-0.109 1/m, i.e. down to r 9.2 m, starts straight, step 0.01; random
   direction), with v^2 / r <= 0.4 g. Half the
   episodes push one open axis to F + U(0, step); the rest replay uniform below the
